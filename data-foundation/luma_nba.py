@@ -47,7 +47,7 @@ def keyed(season):
     last=0.0
     def query(sql):
         nonlocal last
-        time.sleep(max(0,2.2-(time.monotonic()-last)))
+        time.sleep(max(0,5.0-(time.monotonic()-last)))
         req=urllib.request.Request(URL,data=json.dumps({"tool":"sql","args":{"query":sql}}).encode(),headers={"Content-Type":"application/json","x-luma-key":key,"User-Agent":"SportsPicker-DataEvaluation/0.1"})
         last=time.monotonic()
         with urllib.request.urlopen(req,timeout=30) as r:d=json.load(r)
@@ -57,10 +57,23 @@ def keyed(season):
     before=query("select count(*) as n from box_game where "+where)
     n=int(before["rows"][0][0])
     if not 0<n<=40000:raise ValueError("unexpected season count")
+    # Page checkpoints are version-scoped; do not combine different warehouse versions.
+    import hashlib
+    version_key=hashlib.sha256(str(before["warehouse_version"]).encode()).hexdigest()[:20]
+    checkpoint=CACHE/"luma-pages"/str(season)/version_key
+    checkpoint.mkdir(parents=True,exist_ok=True)
     def pages():
         for offset in range(0,n,200):
-            page=query("select * from box_game where "+where+f" order by game_id,pid,team limit 200 offset {offset}")
+            path=checkpoint/f"{offset}.json"
+            if path.exists():
+                page=json.loads(path.read_text())
+            else:
+                page=query("select * from box_game where "+where+f" order by game_id,pid,team limit 200 offset {offset}")
             if page["warehouse_version"]!=before["warehouse_version"] or len(page["rows"])!=min(200,n-offset):raise ValueError("page mismatch")
+            list(validate(page,season))
+            if not path.exists():
+                tmp=path.with_suffix(".tmp");tmp.write_text(json.dumps(page,separators=(",",":")));os.replace(tmp,path)
+            if offset%2000==0:print("NBA page checkpoint",season,offset,n,flush=True)
             yield page
         after=query("select count(*) as n from box_game where "+where)
         if after["warehouse_version"]!=before["warehouse_version"] or after["rows"]!=before["rows"]:raise ValueError("source changed during fetch")
