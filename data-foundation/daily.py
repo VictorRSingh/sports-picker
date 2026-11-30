@@ -2,7 +2,7 @@
 import datetime,fcntl,json,os,subprocess,tempfile
 from zoneinfo import ZoneInfo
 from pathlib import Path
-import refresh,extra_stats,participation,postgres_import
+import refresh,extra_stats,participation,postgres_import,luma_sync
 CACHE=refresh.CACHE
 ROOT=CACHE.parent
 def nfl_extra():
@@ -55,6 +55,7 @@ def main(scheduled=False,extra_only=False):
                 fcntl.flock(inner,fcntl.LOCK_EX);return nfl_extra()
         record("nfl_extra",update_extra)
         record("postgres",lambda: (postgres_import.main() or "published validated local snapshots"))
+        if not extra_only:record("nba_luma",lambda:luma_sync.run())
         return int(failed)
 if __name__=="__main__":
     import argparse
