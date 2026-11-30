@@ -64,12 +64,15 @@ def main(scheduled=False):
         try:status=json.loads(file.read_text())
         except (FileNotFoundError,ValueError):status={}
         failed=False
+        nhl_blocked=False
         for name,action in (("nfl",refresh_nfl),("nhl_season",refresh_nhl),("nhl_teams",refresh_nhl_teams)):
             old=status.get(name,{})
             try:
+                if name.startswith("nhl") and nhl_blocked:raise RuntimeError("skipped after provider access/rate limit response")
                 with tempfile.TemporaryDirectory(dir=CACHE,prefix="refresh-") as d:result=action(Path(d))
                 status[name]={"status":"ok","checked_at":now.isoformat(),"last_success":now.isoformat(),**result}
             except Exception as e:
+                if name.startswith("nhl") and getattr(e,"code",None) in (403,429):nhl_blocked=True
                 failed=True;status[name]={**old,"status":"failed","checked_at":now.isoformat(),"error":type(e).__name__+": "+str(e)[:180]}
             print(name,json.dumps(status[name]),flush=True)
             tmp=file.with_suffix(".tmp");tmp.write_text(json.dumps(status,indent=2));tmp.replace(file)
