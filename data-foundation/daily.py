@@ -2,7 +2,7 @@
 import datetime,fcntl,json,os,subprocess,tempfile
 from zoneinfo import ZoneInfo
 from pathlib import Path
-import refresh,extra_stats,participation,postgres_import,luma_sync,availability
+import refresh,extra_stats,participation,postgres_import,luma_sync,availability,pbp_refresh
 CACHE=refresh.CACHE
 ROOT=CACHE.parent
 def nfl_extra():
@@ -58,6 +58,15 @@ def main(scheduled=False,extra_only=False):
             with (CACHE/".refresh.lock").open("a") as inner:
                 fcntl.flock(inner,fcntl.LOCK_EX);return availability.refresh_injuries()
         record("nfl_injuries",update_injuries)
+        def update_pbp():
+            # The current run must have a valid NFL schedule before accepting new plays.
+            with (CACHE/".refresh.lock").open("a") as inner:
+                fcntl.flock(inner,fcntl.LOCK_EX)
+                base=json.loads((CACHE/"refresh-status.json").read_text())["nfl"]
+                if base["status"]!="ok" or (not extra_only and datetime.datetime.fromisoformat(base["checked_at"])<now):
+                    raise RuntimeError("NFL base feed not healthy or not refreshed this run")
+                return pbp_refresh.stage_refresh()
+        record("nfl_pbp",update_pbp)
         record("postgres",lambda: (postgres_import.main() or "published validated local snapshots"))
         if not extra_only:record("nba_luma",lambda:luma_sync.run())
         return int(failed)

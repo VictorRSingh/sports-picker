@@ -11,15 +11,15 @@ def val(v):
     if not math.isfinite(n):raise ValueError("nonfinite statistic")
     return int(n) if n.is_integer() else n
 def nullable(v):return None if v in (None,"","NA") else v
-def build():
-    dest=CACHE/"nfl-pbp.sqlite"
-    with tempfile.TemporaryDirectory(dir=CACHE) as d:
+def build(cache=CACHE):
+    dest=cache/"nfl-pbp.sqlite"
+    with tempfile.TemporaryDirectory(dir=cache) as d:
         db=Path(d)/dest.name
-        with sqlite3.connect(CACHE/"pilot.sqlite") as core,sqlite3.connect(db) as c:
+        with sqlite3.connect(cache/"pilot.sqlite") as core,sqlite3.connect(db) as c:
             games={r[0]:r[1:] for r in core.execute("SELECT game_id,season,week,game_date,home,away FROM games WHERE league='NFL'")}
             c.executescript("CREATE TABLE source(season INTEGER PRIMARY KEY,url TEXT,sha256 TEXT,raw_rows INTEGER); CREATE TABLE play(game_id TEXT,play_id INTEGER,season INTEGER,week INTEGER,game_date TEXT,offense TEXT,defense TEXT,passer_id TEXT,rusher_id TEXT,receiver_id TEXT,metrics TEXT NOT NULL,PRIMARY KEY(game_id,play_id)); CREATE TABLE rejected(season INTEGER,row_number INTEGER,reason TEXT,PRIMARY KEY(season,row_number));")
             for y in range(2021,2027):
-                p=CACHE/f"nfl-pbp-{y}.csv.gz"
+                p=cache/f"nfl-pbp-{y}.csv.gz"
                 with p.open("rb") as f:sha=hashlib.file_digest(f,"sha256").hexdigest()
                 count=0
                 with gzip.open(p,"rt",encoding="utf-8-sig") as f:
@@ -45,4 +45,7 @@ def build():
             c.execute("CREATE INDEX play_receiver ON play(receiver_id,game_date)")
             c.execute("CREATE INDEX play_rusher ON play(rusher_id,game_date)")
         verify(db,dest,"SELECT count(*) FROM play");os.replace(db,dest)
+    return {"records":count_plays(dest)}
+def count_plays(path):
+    with sqlite3.connect(path) as c:return c.execute("SELECT count(*) FROM play").fetchone()[0]
 if __name__=="__main__":build()
