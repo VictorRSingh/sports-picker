@@ -4,7 +4,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 from app_projection import ROOT,reader
 from matchup_evidence import exact_crosswalk,nfl_crosswalk,get_history,CACHE,stable_id
-from research_evidence import evidence
+from research_evidence import evidence,eligible,number
 from propline_sync import save
 from selection_ledger import verify_quote
 from odds_sync import MARKETS
@@ -39,7 +39,8 @@ def join_context(feed,rosters,mapping,history_reader=get_history):
             names=sorted({r["provider_name"] for r in quotes if r["player_id"]==pid})
             metrics=sorted({r["metric"] for r in quotes if r["player_id"]==pid})
             stats={m:evidence(rows,m) for m in metrics}
-            players.append({"provider_player_id":pid,"provider_names":names,"historical_player_id":mapped.get(pid),"history_as_of_exclusive":date,"last_observed_team":rows[0]["team"] if rows else None,"last_observed_date":rows[0]["game_date"] if rows else None,"roster_state":"listed_by_provider" if confirmed else "not_verified","performance":stats})
+            recent=[{"date":r["game_date"],"team":r["team"],"metrics":{m:r["metrics"].get(m) if number(r["metrics"].get(m)) else None for m in metrics}} for r in reversed(eligible(rows)[:15])]
+            players.append({"provider_player_id":pid,"provider_names":names,"historical_player_id":mapped.get(pid),"history_as_of_exclusive":date,"last_observed_team":rows[0]["team"] if rows else None,"last_observed_date":rows[0]["game_date"] if rows else None,"roster_state":"listed_by_provider" if confirmed else "not_verified","performance":stats,"recent_observations":recent})
         results.append({"league":league,"event_id":event_id,"game_date":date,"roster_state":"matching_saved_roster" if roster else "roster_unavailable","players":players})
     return results
 def publish():

@@ -13,6 +13,7 @@ class UnifiedTests(unittest.TestCase):
         self.assertEqual(e["roster_state"],"roster_unavailable")
         self.assertEqual(e["players"][0]["performance"]["pts"]["season"]["mean"],12)
         self.assertEqual(e["players"][0]["roster_state"],"not_verified")
+        self.assertEqual(e["players"][0]["recent_observations"],[{"date":"2026-11-29","team":"A","metrics":{"pts":12}}])
     def test_no_archive(self):
         s={"kind":"research_selection","record_id":"x","payload":{"quote":{},"archive_id":None}}
         self.assertEqual(resolve(s)["state"],"archive_required")

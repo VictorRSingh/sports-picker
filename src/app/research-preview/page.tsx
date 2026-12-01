@@ -1,4 +1,6 @@
 import Link from "next/link";
+import {readFile,stat} from "node:fs/promises";
+import {dirname,join} from "node:path";
 import {notFound} from "next/navigation";
 import {loadProjection} from "@/lib/researchPreview";
 import {description,formatNumber,metricLabel,objectMap,researchState} from "@/lib/researchPresentation";
@@ -21,6 +23,25 @@ export default async function ResearchPreview({searchParams}:{searchParams:Promi
   const q=await searchParams;
   let data:Awaited<ReturnType<typeof loadProjection>>;
   try{data=await loadProjection();}catch{return <section className={panel}><h1 className="text-xl font-semibold">Research preview unavailable</h1><p className="theme-muted mt-2">The private evidence export is missing or invalid.</p></section>;}
+  type Upcoming={event_id:string;home_team:string;away_team:string;commence_time:string;league:string;count:number};
+  let upcoming:Upcoming[]=[];
+  try{
+    const path=join(dirname(process.env.SPORTS_RESEARCH_PROJECTION!),"odds.json");
+    if((await stat(path)).size>32*1024*1024)throw Error();
+    const raw=await readFile(path,"utf8");const d=JSON.parse(raw);
+    if(d.version!==1||!Array.isArray(d.feeds))throw Error();
+    const byEvent=new Map<string,Upcoming>();
+    for(const f of d.feeds){
+      const league=f.sport==="basketball_nba"?"NBA":f.sport==="football_nfl"?"NFL":null;
+      if(!league||!Array.isArray(f.rows))continue;
+      for(const r of f.rows){
+        if(!/^\d{1,24}$/.test(r.event_id)||!Number.isFinite(Date.parse(r.commence_time))||Date.parse(r.commence_time)<=Date.now())continue;
+        const id=league+":"+r.event_id;const existing=byEvent.get(id);
+        if(existing)existing.count++;else byEvent.set(id,{event_id:r.event_id,home_team:r.home_team,away_team:r.away_team,commence_time:r.commence_time,league,count:1});
+      }
+    }
+    upcoming=[...byEvent.values()].sort((a,b)=>Date.parse(a.commence_time)-Date.parse(b.commence_time));
+  }catch{}
   const dates=[...new Set(data.events.map(e=>e.game_date))].sort().reverse();
   const requestedLeague=string(q.league);
   const league=["NBA","NFL","NHL","MLB"].includes(requestedLeague)?requestedLeague:"NBA";
@@ -36,7 +57,7 @@ export default async function ResearchPreview({searchParams}:{searchParams:Promi
     <header className="space-y-2">
       <p className="text-xs font-semibold uppercase tracking-widest theme-highlight">Private staging · descriptive research</p>
       <h1 className="text-2xl sm:text-3xl font-bold">Matchup research</h1>
-      <p className="theme-muted text-sm">Saved provider evidence, not a live schedule. Predictions and market rankings are disabled. Captured prices are available separately.</p>
+      <p className="theme-muted text-sm">Saved provider evidence, not a live schedule. Predictions and market rankings are disabled. Browse captured upcoming events and saved lineup snapshots from this dashboard.</p>
       <Link href="/research-preview/prices" className="inline-block text-sm underline">View captured sportsbook prices</Link>
       <p className="text-xs theme-muted">Exported {data.generated_at} · {projectionMinutes<0?"Future timestamp":projectionMinutes>60?"Stale export":"Recent export"}</p>
     </header>
@@ -52,6 +73,7 @@ export default async function ResearchPreview({searchParams}:{searchParams:Promi
         <button type="submit" className="rounded-lg theme-accent-bg px-4 py-2 text-sm">View date</button>
       </form>
     </section>
+    {state==="descriptive_only"&&<section className={panel}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="dashboard-heading">Upcoming priced matchups</h2><Link className="text-sm underline theme-muted" href={"/research-preview/prices?league="+league}>Browse prices</Link></div><p className="text-xs theme-muted mt-2">From saved odds snapshots, not a complete schedule. Current availability unverified.</p><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-3">{upcoming.filter(e=>e.league===league).map(e=><Link key={e.event_id} href={"/research-preview/prices?"+new URLSearchParams({league,event:e.event_id})} className="rounded-lg border theme-border p-3 theme-hover-surface"><strong className="text-sm">{e.away_team} @ {e.home_team}</strong><p className="text-xs theme-muted mt-1">{new Intl.DateTimeFormat("en-CA",{timeZone:"America/Toronto",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(e.commence_time))} ET</p><p className="text-xs theme-muted">{e.count} captured prices · roster unverified</p></Link>)}</div>{!upcoming.some(e=>e.league===league)&&<p className="text-sm theme-muted mt-3">No upcoming priced matchups in the saved feed.</p>}</section>}
     {state!=="descriptive_only"?<section className={panel}><h2 className="dashboard-heading">Research unavailable</h2><p className="theme-muted text-sm mt-2">Individual game-log coverage is incomplete for this league.</p></section>:
     <section className={panel}>
       <h2 className="dashboard-heading mb-3">Saved matchups <span className="theme-muted font-normal text-sm">({games.length})</span></h2>
