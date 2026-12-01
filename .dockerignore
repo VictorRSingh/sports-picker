@@ -1,3 +1,14 @@
 node_modules
 .next
 .git
+
+# Private data and local configuration must never enter application builds.
+.env
+.env.*
+**/.env
+**/.env.*
+data-foundation/
+*.zip
+*.dump
+*.sqlite*
+tests/

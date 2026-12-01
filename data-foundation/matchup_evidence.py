@@ -19,11 +19,12 @@ def nfl_crosswalk(path):
     with path.open(newline="",encoding="utf-8-sig") as f:
         pairs=[("espn:"+r["espn_id"],r["gsis_id"]) for r in csv.DictReader(f) if re.fullmatch(r"[0-9]+",r["espn_id"]) and re.fullmatch(r"[0-9]+-[0-9]+",r["gsis_id"])]
     return exact_crosswalk(pairs)
-def snapshot(league,event_id):
+def snapshot(league,event_id,reader=None):
+    reader=reader or query
     if league not in SPORTS or not isinstance(event_id,str) or not re.fullmatch(r"[0-9]{1,24}",event_id):raise ValueError("unsupported league or invalid provider event ID")
     schema="propline_"+SPORTS[league]+"_lineups"
     injury="propline_"+SPORTS[league]+"_injuries"
-    return query(f"""SELECT json_build_object('source',(SELECT row_to_json(s) FROM {schema}.source s),
+    return reader(f"""SELECT json_build_object('source',(SELECT row_to_json(s) FROM {schema}.source s),
     'injury_source',(SELECT row_to_json(s) FROM {injury}.source s),
     'players',coalesce((SELECT json_agg(r ORDER BY r.team,r.player_id,r.row_number) FROM
        (SELECT row_number,event_id,player_id,team,name,status,role,metrics FROM {schema}.records WHERE event_id='{event_id}') r),'[]'),
@@ -37,12 +38,13 @@ def parse_event(s):
     date=datetime.date.fromisoformat(next(iter(dates))).isoformat()
     if len({(r["player_id"],r["team"]) for r in players})!=len(players) or len({r["player_id"] for r in players})!=len(players):raise ValueError("duplicate or ambiguous roster identity")
     return date,sorted(teams)
-def get_history(league,season,date,mapped):
+def get_history(league,season,date,mapped,reader=None):
+    reader=reader or query
     ids=sorted(set(mapped.values()))
     if not ids:return []
     if not all(stable_id(i) for i in ids):raise ValueError("invalid mapped IDs")
     joined=",".join("'"+i+"'" for i in ids)
-    return query(f"""SELECT coalesce(json_agg(r ORDER BY game_date DESC,game_id DESC),'[]') FROM
+    return reader(f"""SELECT coalesce(json_agg(r ORDER BY game_date DESC,game_id DESC),'[]') FROM
       (SELECT player_id,game_id,game_date,team,opponent,participation,identity_status,workload,metrics FROM sports_research.{league.lower()}_games
       WHERE season={season} AND game_date<'{date}' AND player_id IN ({joined})) r""")
 def freshness(source,now):
@@ -74,18 +76,19 @@ def roster_report(league,s,mapping,rows,now):
         members=[p for p in players if p["team"]==team]
         coverage[team]={"listed":len(members),"starter_only":all(p["source_role"]=="starter" for p in members),"mapped":sum(p["historical_player_id"] is not None for p in members),"descriptive_history":sum(p["research_state"]=="descriptive_only" for p in members),"state":"partial_starters_only" if all(p["source_role"]=="starter" for p in members) else "provider_list_not_verified_complete"}
     return {"league":league,"event_id":s["players"][0]["event_id"],"game_date":date,"teams":teams,"coverage":coverage,"lineup_freshness":freshness(s["source"],now),"injury_freshness":freshness(s["injury_source"],now),"scope":"saved provider lineup evidence only; not confirmed pregame roster, market availability, prediction, or recommendation","players":players}
-def report(league,event_id,include_inputs=False):
-    s=snapshot(league,event_id);date,teams=parse_event(s)
+def report(league,event_id,include_inputs=False,reader=None):
+    reader=reader or query
+    s=snapshot(league,event_id,reader);date,teams=parse_event(s)
     season=int(date[:4])-(int(date[5:7])<=2) if league=="NFL" else int(date[:4])+(int(date[5:7])>=7)
     if (league=="NFL" and season!=2026) or (league=="NBA" and season!=2027):raise ValueError("snapshot season unsupported")
     if league=="NBA":
-        pairs=query("SELECT coalesce(json_agg(json_build_array(player_id,metrics->>'nba_person_id')),'[]') FROM propline_basketball_nba_players_ids.records")
+        pairs=reader("SELECT coalesce(json_agg(json_build_array(player_id,metrics->>'nba_person_id')),'[]') FROM propline_basketball_nba_players_ids.records")
         mapping=exact_crosswalk(pairs);mapping_source="PropLine exact NBA person IDs"
     else:
         p=CACHE/"nfl-roster-2026.csv";mapping=nfl_crosswalk(p)
         with p.open("rb") as f:mapping_source="nflverse weekly roster ESPN/GSIS exact IDs; sha256="+hashlib.file_digest(f,"sha256").hexdigest()
     mapped={r["player_id"]:mapping[r["player_id"]] for r in s["players"] if r["player_id"] in mapping}
-    rows=get_history(league,season,date,mapped)
+    rows=get_history(league,season,date,mapped,reader)
     result=roster_report(league,s,mapped,rows,datetime.datetime.now(datetime.timezone.utc))
     result.update({"season":season,"identity_mapping_source":mapping_source,"history_as_of_exclusive":date})
     if include_inputs:return {"report":result,"source_snapshot":s,"selected_identity_mapping":mapped,"historical_rows":rows}
