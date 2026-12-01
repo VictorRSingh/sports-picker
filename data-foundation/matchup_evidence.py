@@ -74,7 +74,7 @@ def roster_report(league,s,mapping,rows,now):
         members=[p for p in players if p["team"]==team]
         coverage[team]={"listed":len(members),"starter_only":all(p["source_role"]=="starter" for p in members),"mapped":sum(p["historical_player_id"] is not None for p in members),"descriptive_history":sum(p["research_state"]=="descriptive_only" for p in members),"state":"partial_starters_only" if all(p["source_role"]=="starter" for p in members) else "provider_list_not_verified_complete"}
     return {"league":league,"event_id":s["players"][0]["event_id"],"game_date":date,"teams":teams,"coverage":coverage,"lineup_freshness":freshness(s["source"],now),"injury_freshness":freshness(s["injury_source"],now),"scope":"saved provider lineup evidence only; not confirmed pregame roster, market availability, prediction, or recommendation","players":players}
-def report(league,event_id):
+def report(league,event_id,include_inputs=False):
     s=snapshot(league,event_id);date,teams=parse_event(s)
     season=int(date[:4])-(int(date[5:7])<=2) if league=="NFL" else int(date[:4])+(int(date[5:7])>=7)
     if (league=="NFL" and season!=2026) or (league=="NBA" and season!=2027):raise ValueError("snapshot season unsupported")
@@ -85,8 +85,10 @@ def report(league,event_id):
         p=CACHE/"nfl-roster-2026.csv";mapping=nfl_crosswalk(p)
         with p.open("rb") as f:mapping_source="nflverse weekly roster ESPN/GSIS exact IDs; sha256="+hashlib.file_digest(f,"sha256").hexdigest()
     mapped={r["player_id"]:mapping[r["player_id"]] for r in s["players"] if r["player_id"] in mapping}
-    result=roster_report(league,s,mapped,get_history(league,season,date,mapped),datetime.datetime.now(datetime.timezone.utc))
+    rows=get_history(league,season,date,mapped)
+    result=roster_report(league,s,mapped,rows,datetime.datetime.now(datetime.timezone.utc))
     result.update({"season":season,"identity_mapping_source":mapping_source,"history_as_of_exclusive":date})
+    if include_inputs:return {"report":result,"source_snapshot":s,"selected_identity_mapping":mapped,"historical_rows":rows}
     return result
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("league",choices=SPORTS);p.add_argument("event_id");a=p.parse_args()
