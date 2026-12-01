@@ -35,6 +35,6 @@ p.write_text(p.read_text().replace("Private staging · descriptive research","De
 p=root/"src/app/research-preview/layout.tsx"
 p.write_text(p.read_text().replace("Private research navigation","Research navigation"))
 INNER
-    tag=sports-picker-research:public-1
+    tag="${SPORTS_RELEASE_TAG:-sports-picker-research:public-1}"
 fi
 docker build -t "$tag" "$stage"
