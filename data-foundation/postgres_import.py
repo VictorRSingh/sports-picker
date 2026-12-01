@@ -3,6 +3,7 @@ import csv,fcntl,hashlib,sqlite3,subprocess,tempfile
 from pathlib import Path
 CACHE=Path(__file__).resolve().parent/"cache"
 SOURCES={
+ "mlb_context":("mlb-context.sqlite","Retrosheet","historical box scores, starting lineups and venue/weather; attribution required"),
  "nfl_injuries":("nfl-injuries.sqlite","nflverse","historical and current injury reports; source terms apply; not live status"),
  "mlb_identities":("mlb-identities.sqlite","Retrosheet","attribution required"),
  "nba_luma_identities":("nba-luma-identities.sqlite","LUMA Basketball Research, LOKI v3.3","CC BY 4.0 frozen release; identity crosswalk only"),
