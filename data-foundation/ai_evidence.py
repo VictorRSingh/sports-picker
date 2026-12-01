@@ -26,6 +26,12 @@ def build_payload(event,player):
             delta=round(recent["mean"]-prior["mean"],2)
             direction="higher" if delta>0 else "lower"
             notes.append(f"Recent {METRICS[metric]} mean is {abs(delta):.2f} {direction} than prior window." if delta else f"Recent and prior {METRICS[metric]} means are equal at two-decimal precision.")
+    advanced=player.get("advanced",{})
+    for key,label in (("minutes","Minutes"),("offensive_snaps","Offensive snaps"),("targets","Targets"),("carries","Carries")):
+        w=advanced.get("workload",{}).get(key,{})
+        r=w.get("recent",{});p=w.get("prior",{})
+        if all(type(x.get("n")) is int and x["n"]>=3 and finite(x.get("mean")) for x in (r,p)):
+            notes.append(f"{label}: recent mean {r['mean']:.2f} across {r['n']} observations; prior mean {p['mean']:.2f} across {p['n']} observations.")
     if len(facts)==1:raise ValueError("no eligible observations")
     return {"verified_evidence":facts,"approved_notes":notes,"unknowns":["Current participation and current team are not independently verified.","Future performance, matchup-specific effects and prediction accuracy are unknown."]}
 class UnixHTTP(http.client.HTTPConnection):

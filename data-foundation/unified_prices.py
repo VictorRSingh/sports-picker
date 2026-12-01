@@ -8,7 +8,7 @@ from research_evidence import evidence,eligible,number
 from propline_sync import save
 from selection_ledger import verify_quote
 from odds_sync import MARKETS
-def join_context(feed,rosters,mapping,history_reader=get_history):
+def join_context(feed,rosters,mapping,history_reader=get_history,advanced_reader=None):
     sport=feed["sport"]
     league={"basketball_nba":"NBA","football_nfl":"NFL"}[sport]
     groups=collections.defaultdict(list)
@@ -17,6 +17,11 @@ def join_context(feed,rosters,mapping,history_reader=get_history):
         if row["sport"]!=sport:raise ValueError("sport mismatch")
         groups[row["event_id"]].append(row)
     results=[]
+    if advanced_reader:
+        from advanced_context import injury_source,team_codes,team_rows,add_context
+        injury=injury_source(league,advanced_reader)
+        known=set(advanced_reader(f"SELECT json_agg(DISTINCT team) FROM sports_research.{league.lower()}_games"))
+        codes=team_codes(injury["rows"],known)
     for event_id,quotes in groups.items():
         starts={r["commence_time"] for r in quotes}
         teams={(r["home_team"],r["away_team"]) for r in quotes}
@@ -41,7 +46,12 @@ def join_context(feed,rosters,mapping,history_reader=get_history):
             stats={m:evidence(rows,m) for m in metrics}
             recent=[{"date":r["game_date"],"team":r["team"],"metrics":{m:r["metrics"].get(m) if number(r["metrics"].get(m)) else None for m in metrics}} for r in reversed(eligible(rows)[:15])]
             players.append({"provider_player_id":pid,"provider_names":names,"historical_player_id":mapped.get(pid),"history_as_of_exclusive":date,"last_observed_team":rows[0]["team"] if rows else None,"last_observed_date":rows[0]["game_date"] if rows else None,"roster_state":"listed_by_provider" if confirmed else "not_verified","performance":stats,"recent_observations":recent})
-        results.append({"league":league,"event_id":event_id,"game_date":date,"roster_state":"matching_saved_roster" if roster else "roster_unavailable","players":players})
+        event={"league":league,"event_id":event_id,"game_date":date,"roster_state":"matching_saved_roster" if roster else "roster_unavailable","players":players}
+        if advanced_reader:
+            names=next(iter(teams))
+            th=team_rows(league,season,date,{codes[n] for n in names if n in codes},advanced_reader)
+            add_context(event,history,th,injury,mapping,codes,names)
+        results.append(event)
     return results
 def publish():
     odds_raw=(ROOT/"odds.json").read_bytes();research_raw=(ROOT/"research.json").read_bytes()
@@ -49,7 +59,7 @@ def publish():
     nba=exact_crosswalk(reader("SELECT coalesce(json_agg(json_build_array(player_id,metrics->>'nba_person_id')),'[]') FROM propline_basketball_nba_players_ids.records"))
     nfl=nfl_crosswalk(CACHE/"nfl-roster-2026.csv")
     events=[]
-    for f in odds["feeds"]:events.extend(join_context(f,research["events"],nba if f["sport"]=="basketball_nba" else nfl))
+    for f in odds["feeds"]:events.extend(join_context(f,research["events"],nba if f["sport"]=="basketball_nba" else nfl,advanced_reader=reader))
     if (ROOT/"odds.json").read_bytes()!=odds_raw or (ROOT/"research.json").read_bytes()!=research_raw:raise ValueError("input projection changed during context build")
     save(ROOT/"price-context.json",{"version":1,"odds_sha256":hashlib.sha256(odds_raw).hexdigest(),"research_sha256":hashlib.sha256(research_raw).hexdigest(),"generated_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"scope":"all-team season history for priced players; no assumed current team, confirmed availability or market advice","events":events})
     print("context",len(events),"events",sum(len(e["players"]) for e in events),"priced player entries",sum(any(m["season"]["n"]>0 for m in p["performance"].values()) for e in events for p in e["players"]),"with historical observations")
