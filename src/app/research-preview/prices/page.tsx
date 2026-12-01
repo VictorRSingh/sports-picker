@@ -7,6 +7,7 @@ import {metricLabel,objectMap,formatNumber} from "@/lib/researchPresentation";
 import {SavePlayer} from "@/components/research/Bookmarks";
 import {EventContext,PlayerContext} from "@/components/research/AdvancedContext";
 import EvidenceSummary from "@/components/research/EvidenceSummary";
+import ModelStatus from "@/components/research/ModelStatus";
 import FeaturedMarkets from "@/components/research/FeaturedMarkets";
 import MarketCards from "@/components/research/MarketCards";
 import GameHistory from "@/components/research/GameHistory";
@@ -32,6 +33,8 @@ export default async function Prices({searchParams}:{searchParams:Promise<Record
  let summary:Record<string,unknown>={};
  try{const path=join(dirname(process.env.SPORTS_RESEARCH_PROJECTION!),"price-context.json");const f=await stat(path);if(f.size>32*1024*1024)throw Error();const raw=await readFile(path,"utf8");const d=JSON.parse(raw);const researchHash=createHash("sha256").update(await readFile(process.env.SPORTS_RESEARCH_PROJECTION!)).digest("hex");if(d.version===1&&d.odds_sha256===oddsHash&&d.research_sha256===researchHash&&Array.isArray(d.events)){contextHash=createHash("sha256").update(raw).digest("hex");context=d.events.find((e:Record<string,unknown>)=>e.league===league&&e.event_id===selected?.event_id)??{};}}catch{}
  try{const path=join(dirname(process.env.SPORTS_RESEARCH_PROJECTION!),"ai-summary.json");if((await stat(path)).size>65536)throw Error();const a=JSON.parse(await readFile(path,"utf8"));if(contextHash&&a.version===1&&a.context_sha256===contextHash&&a.league===league&&a.event_id===selected?.event_id&&a.draft_published===false&&typeof a.analysis==="string")summary=a;}catch{}
+ let modelStatus:Record<string,unknown>={};
+ try{const path=join(dirname(process.env.SPORTS_RESEARCH_PROJECTION!),"model-status.json");if((await stat(path)).size>65536)throw Error();const d=JSON.parse(await readFile(path,"utf8"));if(d.version===1&&d.prediction_display_allowed===false&&d.projection_sha256?.["odds.json"]===oddsHash&&d.projection_sha256?.["price-context.json"]===contextHash&&contextHash)modelStatus=d;}catch{}
  const playerContexts=Array.isArray(context.players)?context.players.map(objectMap):[];
  const listedPlayers=[...new Map(rows.filter(r=>r.player_id).map(r=>[r.player_id!,r])).values()].sort((a,b)=>a.provider_name.localeCompare(b.provider_name));
  const chosen=listedPlayers.find(p=>p.player_id===q.player);
@@ -47,6 +50,7 @@ export default async function Prices({searchParams}:{searchParams:Promise<Record
  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">{events.map(e=><Link key={e.event_id} href={"/research-preview/prices?"+new URLSearchParams({league,event:e.event_id})} className="rounded border theme-border p-3 text-sm"><strong>{e.away_team} @ {e.home_team}</strong><p className="text-xs theme-muted mt-1">{e.commence_time} · UTC</p></Link>)}</div></details>
  {selected&&<section className="space-y-4"><div className="rounded-xl border border-slate-700 bg-gradient-to-r from-violet-950/60 via-[#181d29] to-slate-900 p-4 sm:p-6"><p className="text-xs uppercase tracking-widest text-violet-300 mb-2">{league} · Matchup</p><h2 className="text-xl sm:text-3xl font-bold">{selected.away_team} @ {selected.home_team}</h2><p className="text-sm theme-muted mt-1">{new Intl.DateTimeFormat("en-CA",{timeZone:"America/Toronto",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(selected.commence_time))} ET · roster unverified · {Number.isFinite(age)&&age>=0&&age<=60?"Recent captured prices":"Stale or unknown captured prices"}</p></div>
  <FeaturedMarkets key={league+":"+selected.event_id} quotes={rows} contexts={playerContexts} league={league} event={selected.event_id} away={selected.away_team} home={selected.home_team}/>
+ <ModelStatus data={modelStatus} league={league}/>
  <details open={!!filter||!!q.metric||!!q.page} className="dashboard-panel p-4"><summary className="cursor-pointer font-semibold">More markets &amp; research</summary>
  <form className="flex gap-2 my-3" action="/research-preview/prices"><input type="hidden" name="league" value={league}/><input type="hidden" name="event" value={selected.event_id}/><input aria-label="Filter player" name="search" defaultValue={filter} className="min-w-0 flex-1 rounded border theme-border theme-surface-raised px-3 py-2" placeholder="Filter player"/><button className="rounded theme-accent-bg px-3">Filter</button></form>
  <p className="text-xs theme-muted mb-2">{context.roster_state==="matching_saved_roster"?"Matching saved lineup (not verified complete).":"No matching confirmed roster; historical team may differ."}</p><p className="text-xs theme-muted mb-2">{rows.length} saved quotes. American prices as reported. Individual market timestamps may be older than the fetch.</p>
