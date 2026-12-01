@@ -14,7 +14,7 @@ cp -a "$repo/src/app/api/research/v1" "$stage/src/app/api/research/"
 cp -a "$repo/src/components/research" "$stage/src/components/"
 cp "$repo"/src/lib/research{Preview,Presentation,Trends,Workspace,MarketCards}.ts "$stage/src/lib/"
 mkdir -p "$stage/public"
-tag=sports-picker-research:release-1
+tag="${SPORTS_RELEASE_TAG:-sports-picker-research:release-1}"
 if [[ "${1:-}" == "--public" ]]; then
     rm -rf "$stage/src/app/api"
     cp "$release/public-layout.tsx" "$stage/src/app/layout.tsx"
