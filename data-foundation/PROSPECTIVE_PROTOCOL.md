@@ -11,3 +11,6 @@ Current audit is diagnostic only: 60-minute recent-fetch indicator is not proof 
 
 ## Shadow capture implementation (December 1, 2026)
 `python3 prospective_capture.py` previews capture counts; `--record` writes a private content-addressed snapshot. The fixed baseline and candidate, original qualifying quotes, projection hashes, source catalog and exclusions are preserved. Provider-clock filtering and 60-minute fetch age do not independently verify start or quote availability. Half-point markets only; conditional on observed participation. No scheduled capture or production prediction exposure. Independent event/outcome verification, frozen cohort enrollment and scoring remain pending. Files are integrity-checkable, not tamper-proof against the host owner.
+
+## Shadow scoring
+`prospective_score.py OBSERVATIONS SNAPSHOT...` verifies snapshot digests and scores the earliest captured market against supplied final observations. Reports Brier, log loss, calibration bins, unresolved counts and distinct events by task. Supplied start/final/source assertions are not independently authenticated; all results remain validation-ineligible. No live source adapter or scheduler activated.
