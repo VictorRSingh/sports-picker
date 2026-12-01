@@ -1,5 +1,5 @@
 """Inspect actual saved research records and resolve by reference; no writes to ledger."""
-import argparse,json
+import argparse,json,datetime
 from evidence_ledger import query,read,checked_id,catalog
 from selection_ledger import verify_quote
 from selection_outcomes import resolve
@@ -24,6 +24,19 @@ def review(limit=100,ids=record_ids,loader=read,resolver=resolve,source_catalog=
     if before!=source_catalog():raise ValueError("source catalog changed; rerun review")
     return {"version":1,"records":out,"scope":"research records only; observed statistics are not bookmaker settlement"}
 
+def publish(root=None,reviewer=review):
+    from app_projection import ROOT
+    from propline_sync import save
+    root=root or ROOT
+    if root.is_symlink() or not root.is_dir() or root.stat().st_mode&0o077:raise ValueError("private export required")
+    result=reviewer()
+    result["generated_at"]=datetime.datetime.now(datetime.timezone.utc).isoformat()
+    raw=json.dumps(result,allow_nan=False)
+    if len(raw.encode())>4*1024*1024:raise ValueError("review export size limit")
+    save(root/"selection-review.json",result)
+    return result
+
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--limit",type=int,default=100);a=p.parse_args()
-    print(json.dumps(review(a.limit),indent=2,allow_nan=False))
+    p=argparse.ArgumentParser();p.add_argument("--limit",type=int,default=100);p.add_argument("--publish",action="store_true");a=p.parse_args()
+    result=publish(reviewer=lambda:review(a.limit)) if a.publish else review(a.limit)
+    print(json.dumps(result,indent=2,allow_nan=False))
