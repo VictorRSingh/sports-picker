@@ -3,6 +3,7 @@ import csv,fcntl,hashlib,sqlite3,subprocess,tempfile
 from pathlib import Path
 CACHE=Path(__file__).resolve().parent/"cache"
 SOURCES={
+ "nhl_season_pack":("nhl-season-pack.sqlite","Data: PuckAPI (puckapi.com)","completed 2025-26 season; derived use permitted; attribution required; no raw redistribution"),
  "mlb_context":("mlb-context.sqlite","Retrosheet","historical box scores, starting lineups and venue/weather; attribution required"),
  "nfl_injuries":("nfl-injuries.sqlite","nflverse","historical and current injury reports; source terms apply; not live status"),
  "mlb_identities":("mlb-identities.sqlite","Retrosheet","attribution required"),
