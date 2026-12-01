@@ -12,6 +12,7 @@ def build_payload(event,player):
     if event["league"] not in ("NBA","NFL") or not player.get("historical_player_id"):raise ValueError("mapped player required")
     cutoff=datetime.date.fromisoformat(event["game_date"]).isoformat()
     if player["history_as_of_exclusive"]!=cutoff:raise ValueError("cutoff mismatch")
+    notes=["Descriptive historical summaries only; sample sizes differ by metric and window."]
     facts={"scope":f'{event["league"]} historical season observations strictly before {cutoff}; all observed teams included.'}
     for metric,data in sorted(player["performance"].items()):
         if metric not in METRICS:continue
@@ -20,8 +21,13 @@ def build_payload(event,player):
             n=d.get("n");mean=d.get("mean")
             if type(n) is int and n>0 and finite(mean):
                 facts[metric+"_"+window]=f"{label} {METRICS[metric]}: mean {mean:.2f}, sample {n} observed appearances."
+        recent=data.get("last_five_appearances",{});prior=data.get("preceding_ten_appearances",{})
+        if all(type(d.get("n")) is int and d["n"]>=3 and finite(d.get("mean")) for d in (recent,prior)):
+            delta=round(recent["mean"]-prior["mean"],2)
+            direction="higher" if delta>0 else "lower"
+            notes.append(f"Recent {METRICS[metric]} mean is {abs(delta):.2f} {direction} than prior window." if delta else f"Recent and prior {METRICS[metric]} means are equal at two-decimal precision.")
     if len(facts)==1:raise ValueError("no eligible observations")
-    return {"verified_evidence":facts,"approved_notes":["Descriptive historical summaries only; sample sizes differ by metric and window."],"unknowns":["Current participation and current team are not independently verified.","Future performance, matchup-specific effects and prediction accuracy are unknown."]}
+    return {"verified_evidence":facts,"approved_notes":notes,"unknowns":["Current participation and current team are not independently verified.","Future performance, matchup-specific effects and prediction accuracy are unknown."]}
 class UnixHTTP(http.client.HTTPConnection):
     def connect(self):
         self.sock=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)

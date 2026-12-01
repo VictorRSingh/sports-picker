@@ -19,3 +19,11 @@ class AITests(unittest.TestCase):
         v=verify_result(r,d,"draft")
         self.assertFalse(v["draft_published"]);self.assertNotIn("draft",v)
         with self.assertRaises(ValueError):verify_result({**r,"result":{**r["result"],"analysis":"invented"}},d,"draft")
+
+class TrendEvidenceTests(unittest.TestCase):
+    def test_valid_window_comparison(self):
+        p={**P,"performance":{"pts":{"season":{"n":15,"mean":10},"last_five_appearances":{"n":5,"mean":11},"preceding_ten_appearances":{"n":10,"mean":9}}}}
+        self.assertIn("Recent points mean is 2.00 higher than prior window.",build_payload(E,p)["approved_notes"])
+    def test_small_sample_no_comparison(self):
+        p={**P,"performance":{"pts":{"season":{"n":4,"mean":10},"last_five_appearances":{"n":2,"mean":11},"preceding_ten_appearances":{"n":2,"mean":9}}}}
+        self.assertEqual(len(build_payload(E,p)["approved_notes"]),1)
