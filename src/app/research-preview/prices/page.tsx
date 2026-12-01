@@ -1,4 +1,5 @@
 import {readFile,stat} from "node:fs/promises";
+import {createHash} from "node:crypto";
 import {dirname,join} from "node:path";
 import {notFound} from "next/navigation";
 import Link from "next/link";
@@ -12,14 +13,18 @@ export default async function Prices({searchParams}:{searchParams:Promise<Record
  if(process.env.SPORTS_RESEARCH_PRIVATE_PREVIEW!=="1")notFound();
  const q=await searchParams;const sport=q.league==="NFL"?"football_nfl":"basketball_nba",league=sport==="football_nfl"?"NFL":"NBA";
  let feeds:Feed[];
- try{const root=process.env.SPORTS_RESEARCH_PROJECTION;if(!root)throw Error();const path=join(dirname(root),"odds.json");const info=await stat(path);if(!info.isFile()||info.size>32*1024*1024)throw Error();const raw=await readFile(path,"utf8");if(Buffer.byteLength(raw)>32*1024*1024)throw Error();const parsed=JSON.parse(raw);if(parsed.version!==1||!Array.isArray(parsed.feeds))throw Error();feeds=parsed.feeds;}catch{return <div className="dashboard-panel p-5">Price snapshot unavailable.</div>;}
+ let oddsHash="";
+ try{const root=process.env.SPORTS_RESEARCH_PROJECTION;if(!root)throw Error();const path=join(dirname(root),"odds.json");const info=await stat(path);if(!info.isFile()||info.size>32*1024*1024)throw Error();const raw=await readFile(path,"utf8");if(Buffer.byteLength(raw)>32*1024*1024)throw Error();oddsHash=createHash("sha256").update(raw).digest("hex");const parsed=JSON.parse(raw);if(parsed.version!==1||!Array.isArray(parsed.feeds))throw Error();feeds=parsed.feeds;}catch{return <div className="dashboard-panel p-5">Price snapshot unavailable.</div>;}
  const feed=feeds.find(f=>f.sport===sport);
  const events=[...new Map((feed?.rows??[]).map(r=>[r.event_id,r])).values()];
  const selected=events.find(e=>e.event_id===q.event);
  const filter=typeof q.search==="string"?q.search.slice(0,80).trim():"";
  const rows=(feed?.rows??[]).filter(r=>selected&&r.event_id===selected.event_id&&r.provider_name.toLowerCase().includes(filter.toLowerCase())).sort((a,b)=>a.provider_name.localeCompare(b.provider_name)||a.metric.localeCompare(b.metric)||a.bookmaker.localeCompare(b.bookmaker)||a.side.localeCompare(b.side)||Number(a.line)-Number(b.line));
  let context: Record<string,unknown>={};
- try{const path=join(dirname(process.env.SPORTS_RESEARCH_PROJECTION!),"price-context.json");const f=await stat(path);if(f.size>32*1024*1024)throw Error();const d=JSON.parse(await readFile(path,"utf8"));if(d.version===1&&Array.isArray(d.events))context=d.events.find((e:Record<string,unknown>)=>e.league===league&&e.event_id===selected?.event_id)??{};}catch{}
+ let contextHash="";
+ let summary:Record<string,unknown>={};
+ try{const path=join(dirname(process.env.SPORTS_RESEARCH_PROJECTION!),"price-context.json");const f=await stat(path);if(f.size>32*1024*1024)throw Error();const raw=await readFile(path,"utf8");const d=JSON.parse(raw);const researchHash=createHash("sha256").update(await readFile(process.env.SPORTS_RESEARCH_PROJECTION!)).digest("hex");if(d.version===1&&d.odds_sha256===oddsHash&&d.research_sha256===researchHash&&Array.isArray(d.events)){contextHash=createHash("sha256").update(raw).digest("hex");context=d.events.find((e:Record<string,unknown>)=>e.league===league&&e.event_id===selected?.event_id)??{};}}catch{}
+ try{const path=join(dirname(process.env.SPORTS_RESEARCH_PROJECTION!),"ai-summary.json");if((await stat(path)).size>65536)throw Error();const a=JSON.parse(await readFile(path,"utf8"));if(contextHash&&a.version===1&&a.context_sha256===contextHash&&a.league===league&&a.event_id===selected?.event_id&&a.draft_published===false&&typeof a.analysis==="string")summary=a;}catch{}
  const playerContexts=Array.isArray(context.players)?context.players.map(objectMap):[];
  const age=feed?(Date.now()-Date.parse(feed.fetched_at))/60000:NaN;
  return <div className="max-w-6xl mx-auto space-y-4">
@@ -31,6 +36,7 @@ export default async function Prices({searchParams}:{searchParams:Promise<Record
  {selected&&<section className="dashboard-panel p-4"><h2 className="dashboard-heading">{selected.away_team} @ {selected.home_team}</h2>
  <form className="flex gap-2 my-3" action="/research-preview/prices"><input type="hidden" name="league" value={league}/><input type="hidden" name="event" value={selected.event_id}/><input aria-label="Filter player" name="search" defaultValue={filter} className="min-w-0 flex-1 rounded border theme-border theme-surface-raised px-3 py-2" placeholder="Filter player"/><button className="rounded theme-accent-bg px-3">Filter</button></form>
  <p className="text-xs theme-muted mb-2">{context.roster_state==="matching_saved_roster"?"Matching saved lineup (not verified complete).":"No matching confirmed roster; historical team may differ."}</p><p className="text-xs theme-muted mb-2">{rows.length} saved quotes. American prices as reported. Individual market timestamps may be older than the fetch.</p>
+ {typeof summary.analysis==="string"&&<section className="rounded-lg border theme-border p-4 my-4"><h3 className="font-semibold">Local gateway · verified evidence summary</h3><p className="text-xs theme-muted mt-1">{rows.find(r=>r.player_id===summary.player_id)?.provider_name??"Saved player"} · {String(summary.generated_at)} · deterministic output, not a forecast. Unreviewed AI drafts are not displayed.</p><p className="text-sm whitespace-pre-line mt-3">{summary.analysis}</p></section>}
  <div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead className="theme-muted"><tr>{["Player","Statistic","Side / line","Bookmaker","American price","Historical mean / n","Market timestamp"].map(t=><th key={t} className="p-2">{t}</th>)}</tr></thead><tbody>{rows.map(r=>{const c=playerContexts.find(p=>p.provider_player_id===r.player_id);const m=objectMap(objectMap(objectMap(c?.performance)[r.metric]).season);return <tr key={r.quote_id} className="border-t theme-border"><td className="p-2">{r.provider_name}</td><td className="p-2">{metricLabel(r.metric)}</td><td className="p-2 capitalize">{r.side} {r.line}</td><td className="p-2">{books[r.bookmaker]??r.bookmaker}</td><td className="p-2">{r.american_price>0?"+":""}{r.american_price}</td><td className="p-2">{formatNumber(m.mean)} / {formatNumber(m.n)}</td><td className="p-2 text-xs theme-muted">{r.source_updated_at??"Unknown"}</td></tr>})}</tbody></table></div></section>}
  </div>
 }

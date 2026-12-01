@@ -1,5 +1,5 @@
 """Private historical context for priced events, even without published lineups."""
-import datetime,json,collections
+import datetime,json,collections,hashlib
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from app_projection import ROOT,reader
@@ -43,11 +43,13 @@ def join_context(feed,rosters,mapping,history_reader=get_history):
         results.append({"league":league,"event_id":event_id,"game_date":date,"roster_state":"matching_saved_roster" if roster else "roster_unavailable","players":players})
     return results
 def publish():
-    odds=json.loads((ROOT/"odds.json").read_text());research=json.loads((ROOT/"research.json").read_text())
+    odds_raw=(ROOT/"odds.json").read_bytes();research_raw=(ROOT/"research.json").read_bytes()
+    odds=json.loads(odds_raw);research=json.loads(research_raw)
     nba=exact_crosswalk(reader("SELECT coalesce(json_agg(json_build_array(player_id,metrics->>'nba_person_id')),'[]') FROM propline_basketball_nba_players_ids.records"))
     nfl=nfl_crosswalk(CACHE/"nfl-roster-2026.csv")
     events=[]
     for f in odds["feeds"]:events.extend(join_context(f,research["events"],nba if f["sport"]=="basketball_nba" else nfl))
-    save(ROOT/"price-context.json",{"version":1,"generated_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"scope":"all-team season history for priced players; no assumed current team, confirmed availability or market advice","events":events})
+    if (ROOT/"odds.json").read_bytes()!=odds_raw or (ROOT/"research.json").read_bytes()!=research_raw:raise ValueError("input projection changed during context build")
+    save(ROOT/"price-context.json",{"version":1,"odds_sha256":hashlib.sha256(odds_raw).hexdigest(),"research_sha256":hashlib.sha256(research_raw).hexdigest(),"generated_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"scope":"all-team season history for priced players; no assumed current team, confirmed availability or market advice","events":events})
     print("context",len(events),"events",sum(len(e["players"]) for e in events),"priced player entries",sum(any(m["season"]["n"]>0 for m in p["performance"].values()) for e in events for p in e["players"]),"with historical observations")
 if __name__=="__main__":publish()
