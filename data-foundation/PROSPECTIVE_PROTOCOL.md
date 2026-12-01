@@ -14,3 +14,6 @@ Current audit is diagnostic only: 60-minute recent-fetch indicator is not proof 
 
 ## Shadow scoring
 `prospective_score.py OBSERVATIONS SNAPSHOT...` verifies snapshot digests and scores the earliest captured market against supplied final observations. Reports Brier, log loss, calibration bins, unresolved counts and distinct events by task. Supplied start/final/source assertions are not independently authenticated; all results remain validation-ineligible. No live source adapter or scheduler activated.
+
+## Coordinated local capture
+Use prospective_runner.py for a no-write readiness preview, or --record for locked private capture with integrity verification and status. Empty cohorts are not archived. No provider polling or public writes. Source acquisition remains a separate quota-guarded step.
