@@ -17,3 +17,8 @@ Current audit is diagnostic only: 60-minute recent-fetch indicator is not proof 
 
 ## Coordinated local capture
 Use prospective_runner.py for a no-write readiness preview, or --record for locked private capture with integrity verification and status. Empty cohorts are not archived. No provider polling or public writes. Source acquisition remains a separate quota-guarded step.
+
+## Consolidated pipeline (December 1, 2026)
+- `prospective_pipeline.py --refresh-odds --record` performs one explicitly invoked quota-guarded NBA/NFL odds acquisition, rebuilds the private projection and freezes exact identity-bound eligible markets. No public writes or unattended polling enabled. Existing cron unchanged.
+- `prospective_nba.py SNAPSHOT BOXSCORE PLAYBYPLAY` adapts retained NBA liveData responses using matched team labels, scheduled time tolerance, exact player ID/team, final status and first-period start action. Rejects incomplete or mismatched records. Input origin is not independently authenticated by this offline adapter; no automatic official endpoint acquisition, NFL adapter or validated live outcome yet.
+- `prospective_calibration.py SCORING_REPORT --cutoff ISO_TIMESTAMP` uses outcomes observed before a prespecified cutoff for fit, predictions captured after cutoff for holdout; requires at least 100 observations in each partition per task. This is a diagnostic engineering threshold, not a statistical acceptance criterion. Rejects duplicate markets and cross-partition event leakage. No public recommendations, no permission escalation.

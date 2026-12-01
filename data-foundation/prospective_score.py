@@ -38,7 +38,7 @@ def evaluate(snapshots, observations):
             elif not o.get("source_reference"): result["state"]="source_unavailable"
             else:
                 y=int(o["value"]>float(key[-1]))
-                result.update(state="shadow_scored",value=o["value"],outcome=y,source_reference=o["source_reference"])
+                result.update(state="shadow_scored",value=o["value"],outcome=y,source_reference=o["source_reference"],captured_at=s["captured_at"],actual_start=o["actual_start"],observed_at=o["observed_at"],predictions={"baseline":r["estimate"]["baseline"]["over"],"candidate":r["estimate"]["experimental"]["over"]})
                 groups[(key[0],key[3])].append((r["estimate"]["baseline"]["over"],r["estimate"]["experimental"]["over"],y,key[1]))
         results.append(result)
     metrics=[]
