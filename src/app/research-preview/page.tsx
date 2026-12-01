@@ -36,7 +36,8 @@ export default async function ResearchPreview({searchParams}:{searchParams:Promi
     <header className="space-y-2">
       <p className="text-xs font-semibold uppercase tracking-widest theme-highlight">Private staging · descriptive research</p>
       <h1 className="text-2xl sm:text-3xl font-bold">Matchup research</h1>
-      <p className="theme-muted text-sm">Saved provider evidence, not a live schedule. Predictions, market rankings and odds feeds are disabled.</p>
+      <p className="theme-muted text-sm">Saved provider evidence, not a live schedule. Predictions and market rankings are disabled. Captured prices are available separately.</p>
+      <Link href="/research-preview/prices" className="inline-block text-sm underline">View captured sportsbook prices</Link>
       <p className="text-xs theme-muted">Exported {data.generated_at} · {projectionMinutes<0?"Future timestamp":projectionMinutes>60?"Stale export":"Recent export"}</p>
     </header>
     <section className={panel}>

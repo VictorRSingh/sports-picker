@@ -26,7 +26,7 @@ def decimal_text(value,field):
     d=decimal.Decimal(value)
     return format(d.normalize(),"f")
 def save(payload):
-    if payload.get("kind") not in ("matchup_snapshot","manual_quote","outcome_snapshot"):raise ValueError("unsupported record")
+    if payload.get("kind") not in ("matchup_snapshot","manual_quote","outcome_snapshot","research_selection"):raise ValueError("unsupported record")
     data=canonical(payload);rid=hashlib.sha256(data).hexdigest()
     # Encode bytes, not user strings, into SQL. Send via stdin to avoid argv size limits.
     sql=f"""BEGIN;

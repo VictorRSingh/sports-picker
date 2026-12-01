@@ -1,0 +1,33 @@
+import {readFile,stat} from "node:fs/promises";
+import {dirname,join} from "node:path";
+import {notFound} from "next/navigation";
+import Link from "next/link";
+import {metricLabel} from "@/lib/researchPresentation";
+export const dynamic="force-dynamic";
+export const runtime="nodejs";
+type Quote={quote_id:string;event_id:string;home_team:string;away_team:string;commence_time:string;player_id:string|null;provider_name:string;bookmaker:string;metric:string;side:string;line:string;american_price:number;source_updated_at:string|null;fetched_at:string;live:boolean|null};
+type Feed={sport:string;provider:string;fetched_at:string;rows:Quote[]};
+const books:Record<string,string>={draftkings:"DraftKings",fanduel:"FanDuel",betmgm:"BetMGM",betrivers:"BetRivers",bovada:"Bovada"};
+export default async function Prices({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
+ if(process.env.SPORTS_RESEARCH_PRIVATE_PREVIEW!=="1")notFound();
+ const q=await searchParams;const sport=q.league==="NFL"?"football_nfl":"basketball_nba",league=sport==="football_nfl"?"NFL":"NBA";
+ let feeds:Feed[];
+ try{const root=process.env.SPORTS_RESEARCH_PROJECTION;if(!root)throw Error();const path=join(dirname(root),"odds.json");const info=await stat(path);if(!info.isFile()||info.size>32*1024*1024)throw Error();const raw=await readFile(path,"utf8");if(Buffer.byteLength(raw)>32*1024*1024)throw Error();const parsed=JSON.parse(raw);if(parsed.version!==1||!Array.isArray(parsed.feeds))throw Error();feeds=parsed.feeds;}catch{return <div className="dashboard-panel p-5">Price snapshot unavailable.</div>;}
+ const feed=feeds.find(f=>f.sport===sport);
+ const events=[...new Map((feed?.rows??[]).map(r=>[r.event_id,r])).values()];
+ const selected=events.find(e=>e.event_id===q.event);
+ const filter=typeof q.search==="string"?q.search.slice(0,80).trim():"";
+ const rows=(feed?.rows??[]).filter(r=>selected&&r.event_id===selected.event_id&&r.provider_name.toLowerCase().includes(filter.toLowerCase())).sort((a,b)=>a.provider_name.localeCompare(b.provider_name)||a.metric.localeCompare(b.metric)||a.bookmaker.localeCompare(b.bookmaker)||a.side.localeCompare(b.side)||Number(a.line)-Number(b.line));
+ const age=feed?(Date.now()-Date.parse(feed.fetched_at))/60000:NaN;
+ return <div className="max-w-6xl mx-auto space-y-4">
+ <Link className="text-sm underline theme-muted" href="/research-preview">Back to research</Link>
+ <header><h1 className="text-2xl font-bold">Captured sportsbook prices</h1><p className="theme-muted text-sm mt-2">Private research snapshot from PropLine. Not OLG prices, live offers, rankings or recommendations. Event roster matching and settlement are unverified.</p></header>
+ <div className="dashboard-panel p-4 space-y-3"><div className="flex gap-2">{["NBA","NFL"].map(l=><Link key={l} href={"/research-preview/prices?league="+l} className={"rounded-lg border theme-border px-4 py-2 "+(league===l?"theme-accent-bg":"")}>{l}</Link>)}</div>
+ <p className="text-xs theme-muted">{feed?.fetched_at??"No fetch recorded"} · {Number.isFinite(age)&&age>=0&&age<=60?"Recent fetch; market freshness unconfirmed":"Stale or unknown snapshot"}</p>
+ <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">{events.map(e=><Link key={e.event_id} href={"/research-preview/prices?"+new URLSearchParams({league,event:e.event_id})} className="rounded border theme-border p-3 text-sm"><strong>{e.away_team} @ {e.home_team}</strong><p className="text-xs theme-muted mt-1">{e.commence_time} · UTC</p></Link>)}</div></div>
+ {selected&&<section className="dashboard-panel p-4"><h2 className="dashboard-heading">{selected.away_team} @ {selected.home_team}</h2>
+ <form className="flex gap-2 my-3" action="/research-preview/prices"><input type="hidden" name="league" value={league}/><input type="hidden" name="event" value={selected.event_id}/><input aria-label="Filter player" name="search" defaultValue={filter} className="min-w-0 flex-1 rounded border theme-border theme-surface-raised px-3 py-2" placeholder="Filter player"/><button className="rounded theme-accent-bg px-3">Filter</button></form>
+ <p className="text-xs theme-muted mb-2">{rows.length} saved quotes. American prices as reported. Individual market timestamps may be older than the fetch.</p>
+ <div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead className="theme-muted"><tr>{["Player","Statistic","Side / line","Bookmaker","American price","Market timestamp"].map(t=><th key={t} className="p-2">{t}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.quote_id} className="border-t theme-border"><td className="p-2">{r.provider_name}</td><td className="p-2">{metricLabel(r.metric)}</td><td className="p-2 capitalize">{r.side} {r.line}</td><td className="p-2">{books[r.bookmaker]??r.bookmaker}</td><td className="p-2">{r.american_price>0?"+":""}{r.american_price}</td><td className="p-2 text-xs theme-muted">{r.source_updated_at??"Unknown"}</td></tr>)}</tbody></table></div></section>}
+ </div>
+}
