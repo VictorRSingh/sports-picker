@@ -25,7 +25,7 @@ def decimal_text(value,field):
     if not isinstance(value,str) or not re.fullmatch(r"-?[0-9]{1,6}(?:\.[0-9]{1,4})?",value):raise ValueError("invalid "+field)
     d=decimal.Decimal(value)
     return format(d.normalize(),"f")
-def save(payload):
+def save(payload,executor=None):
     if payload.get("kind") not in ("matchup_snapshot","manual_quote","outcome_snapshot","research_selection"):raise ValueError("unsupported record")
     data=canonical(payload);rid=hashlib.sha256(data).hexdigest()
     # Encode bytes, not user strings, into SQL. Send via stdin to avoid argv size limits.
@@ -36,11 +36,12 @@ def save(payload):
     SELECT json_build_object('record_id',record_id,'kind',kind,'recorded_at',recorded_at)
     FROM sports_evidence.records WHERE record_id='{rid}' AND payload=convert_from(decode('{data.hex()}','hex'),'UTF8');
     COMMIT;"""
+    if executor is not None:return executor(sql)
     r=subprocess.run(["docker","exec","-i","sports-data-db","psql","-X","-qAt","-v","ON_ERROR_STOP=1","-U","sports_owner","-d","sports_data"],input=sql,text=True,capture_output=True,check=True,timeout=120)
     return json.loads(r.stdout)
-def read(record_id):
+def read(record_id,reader=None):
     rid=checked_id(record_id)
-    r=query(f"SELECT coalesce((SELECT json_build_object('record_id',record_id,'kind',kind,'recorded_at',recorded_at,'payload',payload) FROM sports_evidence.records WHERE record_id='{rid}'),'null'::json)")
+    r=(reader or query)(f"SELECT coalesce((SELECT json_build_object('record_id',record_id,'kind',kind,'recorded_at',recorded_at,'payload',payload) FROM sports_evidence.records WHERE record_id='{rid}'),'null'::json)")
     if r is None:raise ValueError("archive not found")
     data=r["payload"].encode()
     if hashlib.sha256(data).hexdigest()!=rid:raise ValueError("archive digest mismatch")
