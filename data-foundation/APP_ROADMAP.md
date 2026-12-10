@@ -15,3 +15,6 @@ No development timeline promise. Gate SP.3/4 is active; later stages not impleme
 
 ## Owner-approved scope update — November 30, 2026
 Proceed with free authorized odds from available sportsbooks; PROLINE+ player-prop coverage is no longer a prerequisite for application development. Preserve actual bookmaker, price timestamp, market definition and source; no assumed price equivalence. Manual OLG input remains optional. SP.7A–E private descriptive preview may progress independently of SP.6 odds ingestion and model validation; unsupported leagues and unvalidated forecasts stay disabled. SP.7 preview uses a restricted read-only snapshot bridge while database network isolation remains intact. Production requires explicit authentication/access and staging acceptance.
+
+## CP11 — owner-selected compact neon design
+See CP11_DESIGN_REFERENCE.md. Implementation source prepared; browser/isolated production rehearsal pending. CP9 remains live; CP10 freshness and model validation are still open.

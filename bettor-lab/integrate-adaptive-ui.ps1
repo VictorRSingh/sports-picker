@@ -1,0 +1,29 @@
+$ErrorActionPreference='Stop'
+Set-Location 'E:\Coding apps\sports-picker'
+function Replace-Exact($rel,$old,$new){$p=Join-Path (Get-Location) $rel;$s=[IO.File]::ReadAllText($p);if(!$s.Contains($old)){throw "Missing anchor: $rel :: $old"};[IO.File]::WriteAllText($p,$s.Replace($old,$new))}
+Replace-Exact 'src/components/research/HistoricalDecisionExplorer.tsx' 'outcomeReason:string|null};' 'outcomeReason:string|null;lineEvidence?:{line:number;seasonMedian:number;recentMedian:number;seasonMinutesMedian:number;recentMinutesMedian:number;minutesRatio:number;center:number}};'
+Replace-Exact 'src/components/research/HistoricalDecisionExplorer.tsx' '<p className="mt-2 text-xs font-medium text-slate-200">Selection evidence</p>' '<p className="mt-2 text-xs font-medium text-slate-200">Selection evidence</p>{s.lineEvidence&&<div className="mt-2 rounded-lg bg-slate-800/60 p-2 text-xs text-slate-300"><p className="font-semibold">Adaptive threshold calculation</p><p className="mt-1">Season median: {s.lineEvidence.seasonMedian} / Last 10 median: {s.lineEvidence.recentMedian}</p><p>Prior minutes medians: {s.lineEvidence.seasonMinutesMedian} / {s.lineEvidence.recentMinutesMedian}</p><p>Minutes multiplier: {s.lineEvidence.minutesRatio.toFixed(3)}</p><p>Weighted center: {s.lineEvidence.center.toFixed(2)} / Half-point line: {s.lineEvidence.line}</p><p className="mt-1 text-slate-400">Synthetic threshold, not a historical bookmaker quote.</p></div>}'
+Replace-Exact 'src/components/research/BettorLabDashboard.tsx' 'export function HistoricalBotCards({profiles,days,names={}}:{profiles:HistoricalProfile[];days:HistoricalDay[];names?:Record<string,string>})' 'export function HistoricalBotCards({profiles,days,names={},adaptive=false}:{profiles:HistoricalProfile[];days:HistoricalDay[];names?:Record<string,string>;adaptive?:boolean})'
+Replace-Exact 'src/components/research/BettorLabDashboard.tsx' '>Fixed-threshold retrospective</p>' '>{adaptive?"Adaptive-line retrospective":"Fixed-threshold retrospective"}</p>'
+Replace-Exact 'src/app/research-preview/bettor-lab/retrospective/page.tsx' 'thresholds:Record<string,number>;scope:string' 'thresholds:Record<string,number>|null;scope:string'
+Replace-Exact 'src/app/research-preview/bettor-lab/retrospective/page.tsx' 'async function load():Promise<Result>{' @'
+async function load(adaptive:boolean):Promise<Result>{
+ if(adaptive){
+  const file=join(process.cwd(),"bettor-lab","local-retrospective","retro-v2.json");
+  if((await stat(file)).size>4*1024*1024)throw Error("Report too large");
+  const e=JSON.parse(await readFile(file,"utf8")),p=e.payload;
+  if(!p||e.digest!==createHash("sha256").update(JSON.stringify(p)).digest("hex")||p.protocol?.version!=="retro-v2"||!Array.isArray(p.daily)||p.daily.length!==30||!Array.isArray(p.summary)||p.summary.length!==9)throw Error("Invalid adaptive archive");
+  return p as Result;
+ }
+'@
+Replace-Exact 'src/app/research-preview/bettor-lab/retrospective/page.tsx' 'export default async function Retrospective(){' 'export default async function Retrospective({searchParams}:{searchParams:Promise<{version?:string}>}){'
+Replace-Exact 'src/app/research-preview/bettor-lab/retrospective/page.tsx' 'let data:Result;try{data=await load();}' 'const adaptive=(await searchParams).version!=="v1";let data:Result;try{data=await load(adaptive);}'
+Replace-Exact 'src/app/research-preview/bettor-lab/retrospective/page.tsx' '<header className="rounded-2xl' '<div className="flex flex-wrap gap-2"><a className="sp-nav-link" aria-current={adaptive?"page":undefined} href="?version=v2">V2 Adaptive lines</a><a className="sp-nav-link" aria-current={!adaptive?"page":undefined} href="?version=v1">V1 Fixed thresholds</a></div><header className="rounded-2xl'
+Replace-Exact 'src/app/research-preview/bettor-lab/retrospective/page.tsx' '>30-day retrospective</h1>' '>30-day retrospective: {adaptive?"V2 Adaptive lines":"V1 Fixed thresholds"}</h1>'
+Replace-Exact 'src/app/research-preview/bettor-lab/retrospective/page.tsx' '>Fixed statistical thresholds only. Not historical sportsbook odds, profit, or validated forecasts.</p>' '>{adaptive?"Player-specific synthetic thresholds. Not actual sportsbook lines, prices, profit, or validated forecasts.":"Fixed statistical thresholds only. Not historical sportsbook odds, profit, or validated forecasts."}</p>'
+Replace-Exact 'src/app/research-preview/bettor-lab/retrospective/page.tsx' '<HistoricalBotCards profiles={data.summary} days={data.daily} names={names}/>' '<HistoricalBotCards key={adaptive?"v2":"v1"} profiles={data.summary} days={data.daily} names={names} adaptive={adaptive}/>'
+Replace-Exact 'src/app/research-preview/bettor-lab/retrospective/page.tsx' 'Fixed thresholds: {Object.entries(data.protocol.thresholds)' 'Fixed thresholds: {Object.entries(data.protocol.thresholds??{})'
+Replace-Exact 'src/app/research-preview/bettor-lab/retrospective/page.tsx' '<p className="mt-2 text-sm text-slate-300">Fixed thresholds:' '{adaptive?<p className="mt-2 text-sm text-slate-300">Method: 60% prior season median adjusted by recent-to-season median minutes ratio (bounded 0.85 to 1.15), plus 40% last-ten median; round down then add 0.5. No independent opponent-defense adjustment. Low-count stats may remain skewed.</p>:<p className="mt-2 text-sm text-slate-300">Fixed thresholds:'
+Replace-Exact 'src/app/research-preview/bettor-lab/retrospective/page.tsx' '</p><p className="mt-2 text-xs text-slate-400">This report is separate' '</p>}<p className="mt-2 text-xs text-slate-400">This report is separate'
+Replace-Exact 'src/app/research-preview/bettor-lab/retrospective/page.tsx' 'Easy fixed thresholds and small samples may produce unusually high accuracy.' 'Synthetic thresholds, discrete stats and small samples can produce misleading accuracy.'
+Write-Output 'V1/V2 navigation and adaptive evidence connected.'

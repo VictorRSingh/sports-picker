@@ -31,8 +31,10 @@ def fetch(s,kind,q,key,path):
         save(path,q)
     try:
         with urllib.request.urlopen(req,timeout=25) as r:
-            headers(r.headers);b=r.read(8*1024*1024+1)
-            if len(b)>8*1024*1024:raise ValueError("response too large")
+            # NBA bulk player-prop boards can exceed the ordinary feed limit.
+            limit=(32 if s=="basketball_nba" and kind.startswith("odds?") else 8)*1024*1024
+            headers(r.headers);b=r.read(limit+1)
+            if len(b)>limit:raise ValueError(f"response too large (limit {limit//1024//1024} MiB)")
             return json.loads(b)
     except urllib.error.HTTPError as e:
         headers(e.headers)
@@ -87,19 +89,24 @@ def publish(s,kind,data):
         postgres_import.main()
     finally:postgres_import.SOURCES=old
     return {"source_count":data["count"],"records":len(rows)}
+def feed_is_current(entry,day):
+    return entry.get("status")=="ok" and entry.get("day")==day
+def summarize(status,day,feeds):
+    missing=[s+"/"+k for s,k in feeds if not feed_is_current(status.get(s+"/"+k,{}),day)]
+    return {"status":"ok" if not missing else "stale","day":day,"current_feeds":len(feeds)-len(missing),"total_feeds":len(feeds),"missing_or_failed":missing}
 def run(failed_only=False):
     with (CACHE/".propline.lock").open("a") as lock:
         try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError:return
+        except BlockingIOError:raise RuntimeError("PropLine sync already running")
         if not KEY.is_file() or KEY.stat().st_mode&0o077:raise ValueError("private key file required")
         key=KEY.read_text().strip()
         if not key:raise ValueError("empty key")
         day=now().date().isoformat();path=CACHE/"propline-quota.json";q=read(path,ledger(day))
-        if q.get("day")!=day:q=ledger(day)
+        if q.get("day")!=day:
+            previous=q.get("blocked_until",0);q=ledger(day);q["blocked_until"]=previous
         statuspath=CACHE/"propline-status.json";status=read(statuspath,{})
-        feeds=list(FEEDS)
-        if status.get("basketball_nba/players/ids",{}).get("day")!=day:feeds.append(("basketball_nba","players/ids"))
-        if failed_only:feeds=[(s,k) for s,k in feeds if status.get(s+"/"+k,{}).get("status")!="ok"]
+        required=[*FEEDS,("basketball_nba","players/ids")]
+        feeds=[(s,k) for s,k in required if (k!="players/ids" and not failed_only) or not feed_is_current(status.get(s+"/"+k,{}),day)]
         for s,kind in feeds:
             k=s+"/"+kind
             if not permitted(q):print("quota guard stopped polling",flush=True);break
@@ -119,5 +126,8 @@ def run(failed_only=False):
             if stop:break
             time.sleep(.4)
         print("quota",q,flush=True)
+        return summarize(status,day,required)
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--failed-only",action="store_true");a=p.parse_args();run(a.failed_only)
+    p=argparse.ArgumentParser();p.add_argument("--failed-only",action="store_true");a=p.parse_args()
+    result=run(a.failed_only);print(json.dumps(result),flush=True)
+    raise SystemExit(0 if result["status"]=="ok" else 1)

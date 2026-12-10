@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LineComparison from "@/components/research/LineComparison";
 import {finite,formatNumber,metricLabel,objectMap} from "@/lib/researchPresentation";
 import {windows} from "@/lib/researchTrends";
 import {groupMarkets,recentCounts,MarketQuote} from "@/lib/researchMarketCards";
@@ -29,6 +30,7 @@ export default function MarketCards({quotes,contexts,league,event,search,metric,
  <div className="grid grid-cols-3 gap-2 text-center">{[season,prior,recent].map(w=><div key={w.label}><p className="text-xs theme-muted">{w.label}</p><p className="text-xl font-semibold tabular-nums">{formatNumber(w.mean)}</p><p className="text-xs theme-muted">n={formatNumber(w.n)}</p></div>)}</div>
  <div><div className="flex justify-between text-xs theme-muted mb-1"><span>Recent appearances</span><span>Oldest → newest</span></div><Spark values={history}/></div>
  <div className="border-t theme-border pt-2"><p className="text-xs theme-muted mb-2">Captured lines · historical counts for recent observations</p>{lines.slice(0,3).map(line=>{const c=recentCounts(history,Number(line));return <div key={line} className="text-xs flex items-center justify-between gap-2 py-1"><strong className="tabular-nums">{line}</strong><span className="theme-muted">{c.n?c.above+" above · "+c.equal+" equal · "+c.below+" below":"No sample"}</span></div>})}{lines.length>3&&<p className="text-xs theme-muted">+{lines.length-3} other captured lines</p>}</div>
+ <LineComparison quotes={g.quotes} history={history}/>
  <details className="border-t theme-border pt-2"><summary className="cursor-pointer text-sm font-medium">View all {g.quotes.length} captured quotes</summary><div className="mt-2 space-y-2">{g.quotes.map(r=><div key={r.quote_id} className="text-xs border-b theme-border pb-1"><div className="flex justify-between gap-2"><span>{books[r.bookmaker]??r.bookmaker} · {r.side} {r.line}</span><strong>{r.american_price>0?"+":""}{r.american_price}</strong></div><p className="theme-muted">{r.source_updated_at??"Market timestamp unknown"}</p><details className="mt-1"><summary className="cursor-pointer theme-muted">Research record ID</summary><code className="break-all select-all">{r.quote_id}</code></details></div>)}</div></details>
  <Link className="block text-sm underline" href={"/research-preview/prices?"+new URLSearchParams({league,event,search,player:g.player})+"#player-context"}>Player research</Link>
  </article>})}</div>

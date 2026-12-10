@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { IoArrowForward, IoAnalyticsOutline, IoBasketballOutline, IoBaseballOutline, IoFlashOutline, IoFootballOutline, IoIceCreamOutline, IoSearchOutline, IoShieldCheckmarkOutline, IoStatsChartOutline, IoTrendingUpOutline } from "react-icons/io5";
 
 const leagues = [
@@ -15,6 +16,7 @@ const features = [
 ];
 
 export default function Home() {
+  if (process.env.NODE_ENV === "development" && process.env.SPORTS_DESKTOP_RESEARCH === "1") redirect("/research-preview");
   return (
     <div className="relative isolate overflow-hidden pb-16 text-[#f3f6fc]">
       <div aria-hidden className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[620px] w-[900px] max-w-full -translate-x-1/2 rounded-full bg-[#263f7a]/20 blur-[110px]" />

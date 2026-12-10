@@ -7,7 +7,7 @@ type Player = {
   source_role: string | null; source_lineup_status: string | null;
   research_state: string; history_rows: number; max_metric_observations: number;
   injury_reports: unknown[]; injury_interpretation: string;
-  performance: JsonObject; workload: JsonObject | null;
+  performance: JsonObject; workload: JsonObject | null; recent_observations?: unknown;
 };
 type FeedFreshness = { fetched_at?: string };
 type Event = {

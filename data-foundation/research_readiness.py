@@ -17,10 +17,23 @@ def report():
         age=(now-dt).total_seconds()/60
         feed["age_minutes"]=round(age,1)
         feed["freshness"]="future_timestamp" if age<0 else "stale" if age>60 else "recent_fetch_unconfirmed"
-    result["limitations"]=["No live betting or calibrated probabilities","PropLine automatic refresh not verified","NBA four historical seasons missing","Historical point-in-time injury snapshots unavailable","Off-device backup not verified"]
+    from luma_sync import current_freshness
+    for season in result["nba"]:
+        if season["season"]==2027 and season.get("last"):
+            season["freshness"]=current_freshness(season)
+    from propline_nba_sync import active
+    if active():
+        result["research"]["nba"]["primary_current_provider"]="PropLine API"
+        result["research"]["nba"]["freshness"]=current_freshness({"last":result["research"]["nba"]["latest_game"]})
+        result["research"]["nba"]["archive_cutoff"]="2026-11-29"
+    result["limitations"]=["No live betting or calibrated probabilities","Historical point-in-time injury snapshots unavailable","Off-device backup not verified","Recent source timestamps do not prove complete game or lineup coverage"]
+    missing=[s["season"] for s in result["nba"] if s["status"]=="missing"]
+    if missing:result["limitations"].append("NBA missing seasons: "+", ".join(map(str,missing)))
     return result
-if __name__=="__main__":
+def publish():
     result=report()
     p=CACHE/"research-readiness.json";tmp=p.with_suffix(".tmp")
     tmp.write_text(json.dumps(result,indent=2));tmp.replace(p)
-    print(json.dumps(result["research"],indent=2))
+    return result
+if __name__=="__main__":
+    print(json.dumps(publish()["research"],indent=2))

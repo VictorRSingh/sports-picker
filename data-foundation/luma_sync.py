@@ -14,6 +14,12 @@ def snapshot(year):
         if not first or not last or not g:raise ValueError("empty season")
         if c.execute("SELECT count(*) FROM (SELECT game_id FROM player_game GROUP BY game_id HAVING count(DISTINCT team)<>2)").fetchone()[0]:raise ValueError("incomplete game team pair")
         return {"records":n,"games":g,"first":first,"last":last,"version":source[2]}
+def current_freshness(info,today=None):
+    """Calendar-age guard, not proof that all scheduled games are present."""
+    from zoneinfo import ZoneInfo
+    if today is None:today=datetime.datetime.now(ZoneInfo("America/Toronto")).date()
+    age=(today-datetime.date.fromisoformat(info["last"])).days
+    return {"age_days":age,"max_age_days":2,"status":"future_timestamp" if age<0 else "stale" if age>2 else "recent_unconfirmed"}
 def publish(year):
     info=snapshot(year)
     prior=postgres_import.SOURCES
@@ -47,7 +53,9 @@ def run(backfill=False,publish_only=False,historical_only=False,scheduled_backfi
                 if not publish_only and (year==2027 or not (CACHE/f"nba-luma-{year}.sqlite").exists()):
                     luma_nba.keyed(year)
                 info=publish(year)
-                status[name]={"status":"ok","last_success":datetime.datetime.now(datetime.timezone.utc).isoformat(),**info}
+                freshness=current_freshness(info) if year==2027 else None
+                status[name]={"status":"ok" if freshness is None or freshness["status"]=="recent_unconfirmed" else "stale","last_success":datetime.datetime.now(datetime.timezone.utc).isoformat(),**info}
+                if freshness is not None:status[name]["freshness"]=freshness
             except Exception as e:
                 status[name]={**status.get(name,{}),"status":"failed","error_type":type(e).__name__,"http_status":getattr(e,"code",None)}
                 raise
