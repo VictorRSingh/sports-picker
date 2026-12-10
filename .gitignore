@@ -138,3 +138,4 @@ next.config.ts
 # Python bytecode (all project subdirectories)
 __pycache__/
 *.py[cod]
+/.venv-v3/

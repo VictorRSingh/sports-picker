@@ -1,0 +1,12 @@
+[Unit]
+Description=Bounded V3 research pilot (Toronto time)
+
+[Timer]
+OnCalendar=*-*-* 06:45,50,55:00 America/Toronto
+OnCalendar=*-*-* 17:15,20,25:00 America/Toronto
+AccuracySec=10s
+Persistent=false
+Unit=v3-shadow-tick.service
+
+[Install]
+WantedBy=timers.target
