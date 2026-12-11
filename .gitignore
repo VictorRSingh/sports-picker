@@ -134,3 +134,7 @@ src/config.ts
 next.config.ts
 
 .env
+
+# Python bytecode (all project subdirectories)
+__pycache__/
+*.py[cod]

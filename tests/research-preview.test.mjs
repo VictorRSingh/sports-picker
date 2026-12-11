@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {respond,loadProjection} from '../src/lib/researchPreview.ts';
+const p=await loadProjection();
+const now=Date.parse(p.generated_at);
+const q=(path,params='')=>respond(p,path,new URLSearchParams(params),now);
+test('leagues and disabled forecasts',()=>{const r=q([]);assert.equal(r.status,200);assert.equal(r.body.leagues.NHL.state,'disabled_incomplete_data');assert.equal(r.body.predictions_enabled,false);assert.equal(r.body.odds_enabled,false)});
+test('matchup filters and stale sources',()=>{const staleAt=Math.max(now,...p.events.map(e=>Date.parse(e.lineup_freshness?.fetched_at??'')).filter(Number.isFinite))+61*60000;const r=respond(p,['events'],new URLSearchParams('league=NBA&date=2026-11-30'),staleAt);assert.equal(r.status,200);assert.equal(r.body.events.length,7);assert.ok(r.body.events.every(e=>e.lineup_freshness.state==='stale'));assert.ok(r.body.events.every(e=>!('players' in e)))});
+test('roster and player evidence',()=>{const e=p.events.find(e=>e.league==='NBA'&&e.event_id==='852589');const r=q(['events','NBA',e.event_id]);assert.equal(r.body.players.length,e.players.length);assert.ok(!('performance' in r.body.players[0]));const v=q(['events','NBA',e.event_id,'players',e.players[0].provider_player_id]);assert.equal(v.status,200);assert.ok('performance' in v.body.player);assert.equal(v.body.player.history_as_of_exclusive,e.game_date)});
+test('invalid requests',()=>{for(const args of [[['events'],'league=NBA&league=NFL'],[['events'],'date=2026-02-30'],[['events'],'x=1'],[['events','NBA','../a'],''],[['events','NBA','852589','players','bad'],'']])assert.equal(q(...args).status,400);assert.equal(q(['events','NBA','999999999']).status,404)});
+test('age recalculated',()=>{const r=respond(p,[],new URLSearchParams(),now+61*60000);assert.equal(r.body.projection_state,'stale')});
