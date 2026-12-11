@@ -1,0 +1,10 @@
+import {readCapture} from './ledger.mjs';
+import {exposure} from './v3-exposure.mjs';
+import {writeFile} from 'node:fs/promises';
+const [root,day,out]=process.argv.slice(2);
+if(!root||!day||!out)throw Error('usage: node bettor-lab/v3-exposure-audit.mjs ARCHIVE DAY OUTPUT');
+const c=await readCapture(root,day);
+const report=exposure(c.run);
+const result={day,asOf:c.run.asOf,sourceId:c.run.sourceId,...report};
+await writeFile(out,JSON.stringify(result,null,2),{flag:'wx',mode:0o600});
+console.log(JSON.stringify({day,tickets:report.tickets,legs:report.legs,uniquePlayers:report.uniquePlayers,uniqueGames:report.uniqueGames,uniqueMarkets:report.uniqueMarkets,identicalTicketGroups:report.identicalTicketGroups,maximumPlayerTicketCount:Math.max(0,...report.players.map(p=>p.ticketCount))},null,2));

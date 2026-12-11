@@ -42,7 +42,7 @@ def stage(dest,mode):
     for rel in ("layout.tsx","page.tsx","prices/page.tsx","today/page.tsx"):
         copy(REPO/(prefix+rel),prefix+rel)
     if mode=="private":
-        for rel in ("models/page.tsx","saved/page.tsx","bettor-lab/page.tsx","bettor-lab/retrospective/page.tsx"):copy(REPO/(prefix+rel),prefix+rel)
+        for rel in ("models/page.tsx","saved/page.tsx","bettor-lab/page.tsx","bettor-lab/retrospective/page.tsx","bettor-lab/shadow/page.tsx"):copy(REPO/(prefix+rel),prefix+rel)
         route="src/app/api/research/v1/[[...path]]/route.ts"
         copy(REPO/route,route)
     else:
@@ -71,10 +71,10 @@ def stage(dest,mode):
         path="src/components/research/MarketCards.tsx";s=(dest/path).read_text()
         s=replace_once(s,'<details className="mt-1"><summary className="cursor-pointer theme-muted">Research record ID</summary><code className="break-all select-all">{r.quote_id}</code></details>',"")
         put(path,s)
-        forbidden=("ai-summary.json","model-status.json","selection-review.json","cp6-model-diagnostics.json","/research-preview/models")
+        forbidden=("ai-summary.json","model-status.json","selection-review.json","cp6-model-diagnostics.json","/research-preview/models","/research-preview/bettor-lab/shadow")
         for p in (dest/"src").rglob("*.tsx"):
             if any(x in p.read_text() for x in forbidden):raise ValueError("Unexpected private reference: "+str(p.relative_to(dest)))
-        if (dest/"src/app/api").exists() or (dest/"src/app/research-preview/models").exists():raise ValueError("Unexpected private route")
+        if (dest/"src/app/api").exists() or (dest/"src/app/research-preview/models").exists() or (dest/"src/app/research-preview/bettor-lab/shadow").exists():raise ValueError("Unexpected private route")
     (dest/"public").mkdir(exist_ok=True)
     files={str(p.relative_to(dest)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(dest.rglob("*")) if p.is_file()}
     return {"mode":mode,"files":len(files),"sha256":hashlib.sha256(json.dumps(files,sort_keys=True,separators=(",",":")).encode()).hexdigest()}

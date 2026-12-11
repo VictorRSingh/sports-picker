@@ -1,0 +1,22 @@
+import "server-only";
+import {summarize,byDay,type Decision} from "@/lib/unifiedPerformanceView";
+type Bot={id:string;name:string;color:string};
+const rate=(v:number|null)=>v===null?"—":(100*v).toFixed(1)+"%";
+const units=(v:number|null)=>v===null?"—":v.toFixed(2)+"u";
+const cohorts:Record<string,string>={morning:"Morning experiment",revised:"Pregame revisions",recovery:"Late paper recovery",strict:"Strict experiment"};
+function Outcomes({s}:{s:ReturnType<typeof summarize>}){
+ const total=s.wins+s.losses+s.pending+s.abstained;
+ return <><div aria-hidden="true" className="flex h-2 overflow-hidden rounded-full bg-slate-800">{([{n:s.wins,c:"bg-emerald-500"},{n:s.losses,c:"bg-rose-500"},{n:s.pending,c:"bg-amber-400"},{n:s.abstained,c:"bg-slate-500"}]).map((x,i)=><div key={i} className={x.c} style={{width:(total?100*x.n/total:0)+"%"}}/>)}</div><p className="mt-1 text-[11px] text-slate-300">{s.wins} correct · {s.losses} incorrect · {s.pending} pending · {s.abstained} abstained</p></>;
+}
+export default function PerformancePanel({tickets,bots,cohort,day,error}:{tickets:Decision[];bots:readonly Bot[];cohort:string;day?:string;error:string|null}){
+ const all=summarize(tickets),selected=summarize(tickets.filter(t=>t.day===day));
+ const days=byDay(tickets);
+ return <section aria-label="Cohort performance" className="space-y-4 rounded-2xl border border-slate-700 bg-[#121d2e] p-4 sm:p-5">
+ <header><p className="text-xs uppercase tracking-wider text-purple-300">{cohorts[cohort]??cohort} · isolated cohort</p><h2 className="mt-1 text-xl font-bold">Performance tracker</h2><p className="mt-1 text-xs text-slate-400">Resolved simulated decisions only for accuracy and net. Profiles may share props; counts are not independent trials or real returns.</p></header>
+ {error?<p role="status">Archive unavailable; no performance statistics calculated.</p>:!tickets.length?<p role="status" className="text-sm text-slate-400">No captured decisions for this cohort.</p>:<>
+ <div className="grid gap-3 sm:grid-cols-2">{[{title:day??"Selected day",s:selected},{title:"All captured days in this cohort",s:all}].map(({title,s})=><article key={title} className="space-y-3 rounded-xl bg-slate-950/40 p-3"><h3 className="text-sm font-semibold">{title}</h3><Outcomes s={s}/><dl className="grid grid-cols-2 gap-3 text-xs"><div><dt className="text-slate-400">Ticket accuracy</dt><dd className="text-lg font-bold">{rate(s.ticketAccuracy)}</dd><span>{s.wins+s.losses} resolved</span></div><div><dt className="text-slate-400">Leg accuracy</dt><dd className="text-lg font-bold">{rate(s.legAccuracy)}</dd><span>{s.correctLegs+s.incorrectLegs} resolved · {s.pendingLegs} pending</span></div><div><dt className="text-slate-400">Resolved net</dt><dd>{s.wins+s.losses?units(s.net):"—"}</dd></div><div><dt className="text-slate-400">Virtual ROI</dt><dd>{rate(s.roi)}</dd></div></dl></article>)}</div>
+ <div className="overflow-x-auto"><h3 className="mb-2 font-semibold">Profile comparison · entire cohort</h3><table className="w-full min-w-[640px] text-left text-xs"><thead className="text-slate-400"><tr>{["Profile","Ticket outcomes","Leg accuracy","Resolved stake","Resolved net","Virtual ROI"].map(x=><th key={x} className="p-2" scope="col">{x}</th>)}</tr></thead><tbody>{bots.map(b=>{const s=summarize(tickets.filter(t=>t.profile===b.id));return <tr key={b.id} className="border-t border-slate-700"><th scope="row" className="p-2 text-left font-semibold" style={{color:b.color}}>{b.name}</th><td className="min-w-[180px] p-2"><Outcomes s={s}/></td><td className="p-2">{rate(s.legAccuracy)}<p className="text-slate-400">n={s.correctLegs+s.incorrectLegs}</p></td><td className="p-2">{s.wins+s.losses?units(s.stake):"—"}</td><td className="p-2">{s.wins+s.losses?units(s.net):"—"}</td><td className="p-2">{rate(s.roi)}</td></tr>})}</tbody></table></div>
+ <details className="rounded-xl border border-slate-700 p-3"><summary className="cursor-pointer font-semibold text-sm">Daily performance history ({days.length} days)</summary><div className="mt-3 max-h-80 space-y-3 overflow-auto">{[...days].reverse().map(s=><div key={s.day} className="border-b border-slate-700/60 pb-2"><div className="mb-1 flex justify-between text-xs"><a className="underline" href={"?"+new URLSearchParams({cohort,day:s.day})}>{s.day}</a><span>{s.wins+s.losses?units(s.net):"Awaiting resolved tickets"}</span></div><Outcomes s={s}/></div>)}</div></details>
+ </>}
+ </section>;
+}

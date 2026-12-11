@@ -1,0 +1,10 @@
+[Unit]
+Description=Sports Picker private V3 shadow research tick
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Apps/sports-picker
+ExecStart=/usr/bin/env node bettor-lab/v3-shadow-tick.mjs
+UMask=0077
+NoNewPrivileges=true
+TimeoutStartSec=180

@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "baseline": "ee1294c",
+  "status": "design-only",
+  "productionAuthorized": false,
+  "requirements": [
+    {
+      "id": "supported-framework-and-dependency-scan",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "isolated-public-owner-build-and-mounts",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "approved-provider-and-exact-owner-subject",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "oauth-state-pkce-issuer-and-replay-tests",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "dedicated-auth-db-and-least-privilege",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "opaque-sessions-revocation-idle-absolute-expiry",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "persistent-rate-limit-and-redacted-audit",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "private-DAL-route-API-RSC-cache-tests",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "HTTPS-host-proxy-CSP-and-cookie-tests",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "browser-and-outage-acceptance",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "image-data-redistribution-and-compliance-review",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "backup-restore-and-rollback-dry-run",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "independent-security-review",
+      "status": "pending",
+      "evidence": null
+    },
+    {
+      "id": "explicit-owner-release-approval",
+      "status": "pending",
+      "evidence": null
+    }
+  ]
+}

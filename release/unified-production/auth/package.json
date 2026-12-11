@@ -1,0 +1,15 @@
+{
+  "name": "sports-picker-auth-candidate",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "pg": "8.23.1",
+    "oauth4webapi": "3.8.8"
+  },
+  "scripts": {
+    "test": "node --test test.mjs"
+  }
+}

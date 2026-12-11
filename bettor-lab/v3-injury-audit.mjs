@@ -1,0 +1,14 @@
+import {readFile,writeFile} from 'node:fs/promises';
+import {resolve,join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {readCapture} from './ledger.mjs';
+import {buildInjuryContext} from './v3-injury-context.mjs';
+const [rootArg,day,out]=process.argv.slice(2);
+if(!rootArg||!day||!out||!/^\d{4}-\d\d-\d\d$/.test(day))throw Error('usage: node bettor-lab/v3-injury-audit.mjs ARCHIVE_ROOT YYYY-MM-DD OUTPUT.json');
+const root=resolve(rootArg),capture=await readCapture(root,day);
+const envelope=JSON.parse(await readFile(join(root,day,'source.json'),'utf8'));
+const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+if(envelope.digest!==digest(envelope.payload)||envelope.digest!==capture.snapshot.sourceId)throw Error('source capture mismatch');
+const result=buildInjuryContext(envelope.payload,capture.snapshot);
+await writeFile(out,JSON.stringify(result,null,2),{flag:'wx',mode:0o600});
+console.log(JSON.stringify(result.diagnostics,null,2));
